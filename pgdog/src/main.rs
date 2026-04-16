@@ -20,6 +20,15 @@ use tokio::runtime::Builder;
 use tracing::{error, info};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(feature = "fips")]
+    tokio_rustls::rustls::crypto::default_fips_provider()
+        .install_default()
+        .map_err(|_| {
+            std::io::Error::other(
+                "FIPS crypto provider failed to install (another default provider may already be set)",
+            )
+        })?;
+
     let args = cli::Cli::parse();
     let command = args.command.clone();
     let mut overrides = pgdog::config::Overrides::default();

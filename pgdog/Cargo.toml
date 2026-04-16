@@ -14,6 +14,8 @@ default-run = "pgdog"
 [features]
 tui = ["ratatui"]
 # default = ["tui"]
+# TLS via rustls with FIPS-approved crypto (see FIPS.md in repo root).
+fips = ["tokio-rustls/fips"]
 
 
 [dependencies]

@@ -44,6 +44,10 @@ jobs:
         run: cargo build
       - name: Check release
         run: cargo check --release
+      - name: Install FIPS build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y ninja-build perl golang-go
+      - name: Check pgdog with FIPS (TLS)
+        run: cargo check -p pgdog --features fips --locked
   tests:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:

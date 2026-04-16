@@ -1,7 +1,8 @@
 FROM ubuntu:latest AS builder
 
+# ninja + perl + Go: aws-lc-fips-sys (rustls `fips` feature) build prerequisites
 RUN apt update && \
-    apt install -y build-essential cmake clang curl pkg-config libssl-dev git mold
+    apt install -y build-essential cmake clang curl pkg-config libssl-dev git mold ninja-build perl golang-go
 
 # Install Rust.
 RUN curl https://sh.rustup.rs -sSf | sh -s -- -y
@@ -10,13 +11,16 @@ COPY . /build
 COPY .git /build/.git
 WORKDIR /build
 
+# Empty = default non-FIPS build; set to `fips` for rustls FIPS (see FIPS.md).
+ARG PGDOG_FEATURES=
+
 RUN rm /bin/sh && ln -s /bin/bash /bin/sh
 RUN source ~/.cargo/env && \
     if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then \
         export RUSTFLAGS="-Ctarget-feature=+lse"; \
     fi && \
     cd pgdog && \
-    cargo build --release && \
+    cargo build --release ${PGDOG_FEATURES:+--features ${PGDOG_FEATURES}} && \
     cd .. && \
     cargo build --release -p pgdog-primary-only-tables
 

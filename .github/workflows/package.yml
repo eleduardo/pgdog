@@ -18,8 +18,16 @@ jobs:
         include:
           - platform: linux/amd64
             runner: blacksmith-4vcpu-ubuntu-2404
+            variant: default
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
+            variant: default
+          - platform: linux/amd64
+            runner: blacksmith-4vcpu-ubuntu-2404
+            variant: fips
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            variant: fips
     permissions:
       contents: read
       packages: write
@@ -61,6 +69,8 @@ jobs:
           # Only tag by registry + image name to to push by digest
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME}}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            PGDOG_FEATURES=${{ matrix.variant == 'fips' && 'fips' || '' }}
           platforms: ${{ matrix.platform }}
           outputs: type=image,push-by-digest=true,name-canonical=true,push=true
 
@@ -73,7 +83,7 @@ jobs:
       - name: Upload digest
         uses: actions/upload-artifact@v4
         with:
-          name: digests-${{ env.PLATFORM_PAIR }}
+          name: digests-${{ env.PLATFORM_PAIR }}-${{ matrix.variant }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
@@ -87,6 +97,9 @@ jobs:
 
   merge:
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    strategy:
+      matrix:
+        variant: [default, fips]
     needs:
       - build
     permissions:
@@ -112,7 +125,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/digests
-          pattern: digests-*
+          pattern: digests-*-${{ matrix.variant }}
           merge-multiple: true
 
       - name: Login to Docker Hub
@@ -124,6 +137,18 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Prepare Docker metadata flavor
+        id: dockermetaflavor
+        run: |
+          {
+            echo 'flavor<<FLAVOR_EOF'
+            echo 'latest=false'
+            if [ "${{ matrix.variant }}" = "fips" ]; then
+              echo 'suffix=-fips,onlatest=false'
+            fi
+            echo 'FLAVOR_EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Check for git tag
         id: tag
@@ -141,6 +166,7 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: ${{ steps.dockermetaflavor.outputs.flavor }}
           tags: |
             type=ref,event=branch
             type=ref,event=pr

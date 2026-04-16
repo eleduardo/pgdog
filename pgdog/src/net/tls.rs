@@ -145,6 +145,11 @@ fn build_acceptor(cert: &Path, key: &Path) -> Result<TlsAcceptor, Error> {
         .with_no_client_auth()
         .with_single_cert(vec![pem], key)?;
 
+    #[cfg(feature = "fips")]
+    if !config.fips() {
+        warn!("TLS server config does not report FIPS mode; check rustls TLS settings");
+    }
+
     ACCEPTOR_BUILD_COUNT.fetch_add(1, Ordering::SeqCst);
 
     Ok(TlsAcceptor::from(Arc::new(config)))
@@ -232,6 +237,11 @@ fn build_connector(config_key: &ConnectorConfigKey) -> Result<Arc<ClientConfig>,
             .with_root_certificates(roots)
             .with_no_client_auth(),
     };
+
+    #[cfg(feature = "fips")]
+    if !config.fips() {
+        warn!("TLS client config does not report FIPS mode; check rustls TLS settings");
+    }
 
     increment_connector_build_count();
 
